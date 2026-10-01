@@ -1,0 +1,11 @@
+# CinemaGuard AI — Camera Configuration
+camera:
+  width: 640
+  height: 360
+  fps: 30
+  rotation: 0
+  warmup_seconds: 2.0
+  auto_reconnect: true
+  reconnect_delay_seconds: 3.0
+  mock_source: "demo/theatre_demo.mp4"
+  sensor_model: "Sony IMX708 NoIR"

@@ -1,0 +1,21 @@
+[Unit]
+Description=CinemaGuard AI Edge Anti-Piracy Surveillance System
+After=network.target local-fs.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=cinemaguardai
+WorkingDirectory=/home/cinemaguardai/CinemaGuardAI
+ExecStart=/home/cinemaguardai/CinemaGuardAI/venv/bin/python3 /home/cinemaguardai/CinemaGuardAI/main.py
+Restart=on-failure
+RestartSec=5s
+KillMode=mixed
+TimeoutStopSec=10s
+StandardOutput=journal
+StandardError=journal
+Environment=PYTHONUNBUFFERED=1
+Environment=DISPLAY=:0
+
+[Install]
+WantedBy=multi-user.target

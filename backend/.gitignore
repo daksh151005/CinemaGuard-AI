@@ -1,0 +1,8 @@
+cinemaguard.db
+venv/
+__pycache__/
+*.pyc
+.env
+logs/*.log
+evidence/*
+!evidence/.gitkeep

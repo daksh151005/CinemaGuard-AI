@@ -1,0 +1,7 @@
+# CinemaGuard AI — Seat Mapping Configuration
+seats:
+  layout_file: "seats/layout.json"
+  default_seat_id: "UNKNOWN"
+  use_bottom_anchor: false
+  coordinate_type: "normalized"
+

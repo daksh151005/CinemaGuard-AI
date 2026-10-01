@@ -1,0 +1,106 @@
+# CinemaGuard AI — Master Configuration
+system:
+  theatre_name: "CinemaGuard Demo Theatre"
+  auditorium_id: "AUD-01"
+  environment: "production" # production | simulation | test
+
+camera:
+  width: 640
+  height: 360
+  fps: 30
+  rotation: 0
+  warmup_seconds: 2.0
+  auto_reconnect: true
+  reconnect_delay_seconds: 3.0
+  mock_source: "demo/theatre_demo.mp4" # fallback if hardware camera unavailable
+
+ai:
+  model: "ai/models/cinemaguard_best.onnx"
+  fallback_model: "ai/models/yolov8n.onnx"
+  model_registry: "ai/models/model_registry.json"
+  input_size: 320
+  confidence_threshold: 0.55
+  target_confidence_threshold: 0.38
+  nms_threshold: 0.40
+  num_threads: 4
+  target_classes:
+    - "cell phone"
+    - "cell_phone"
+    - "camera"
+  confirmation_frames: 3
+  confirmation_window_seconds: 3.0
+  spatial_iou_threshold: 0.25
+  enhance_low_light: true
+  dwell_required_seconds: 5.0 # dwell verification before permanent event
+  inference_interval: 1 # infer every N frames to conserve CPU
+  roboflow:
+    enabled: false
+    api_key: "YOUR_ROBOFLOW_API_KEY"
+    workspace: "your-workspace"
+    workflow_id: ""
+    api_url: "https://serverless.roboflow.com"
+
+
+seats:
+  layout_file: "seats/layout.json"
+  default_seat_id: "UNKNOWN"
+  use_bottom_anchor: true # maps person hands/lap to seat polygon
+  coordinate_type: "normalized"
+
+esp32:
+  port: "/dev/ttyUSB0"
+  baudrate: 115200
+  timeout_seconds: 1.0
+  heartbeat_seconds: 2.0
+  heartbeat_timeout_seconds: 6.0
+  auto_reconnect: true
+  reconnect_interval_seconds: 3.0
+  ir_sensor:
+    enabled: true
+    pin: 34
+    active_low: true
+    seat_id: "B2"
+    fusion_confidence_boost: 0.15 # +15% confidence boost when dual-sensor confirmed
+    fast_dwell_seconds: 3.5 # expedited confirmation when IR + AI both detect threat
+
+
+evidence:
+  directory: "evidence"
+  cooldown_seconds: 5.0
+  save_raw_frame: true
+  save_annotated_frame: true
+  jpeg_quality: 92
+
+dashboard:
+  host: "0.0.0.0"
+  port: 8080
+  debug: false
+  secret_key: "cinemaguard-secret-key-change-in-production"
+
+database:
+  db_path: "cinemaguard.db"
+  backup_dir: "backups"
+
+logging:
+  log_level: "INFO"
+  log_dir: "logs"
+  max_bytes: 5242880 # 5 MB per file
+  backup_count: 5
+
+notifications:
+  whatsapp:
+    enabled: true
+    provider: "twilio" # Options: callmebot | twilio | webhook
+    # For CallMeBot (Free, instant setup):
+    # 1. Send "I allow callmebot to send me messages" to +34 644 44 20 62 on WhatsApp
+    # 2. Enter your full international phone number and the API key received
+    phone_number: "+916306888589" # Recipient phone number
+    api_key: ""                   # CallMeBot API key received on WhatsApp
+    # For Twilio WhatsApp & SMS:
+    twilio_account_sid: "YOUR_TWILIO_ACCOUNT_SID"
+    twilio_auth_token: "YOUR_TWILIO_AUTH_TOKEN"
+    twilio_from_number: "whatsapp:+14155238886"
+    twilio_sms_number: ""
+    # For Custom Webhook (Optional):
+    webhook_url: ""
+    base_url: "http://192.168.1.23:8080"

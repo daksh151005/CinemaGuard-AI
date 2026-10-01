@@ -1,0 +1,9 @@
+{
+  "active_model": "cinemaguard_best.onnx",
+  "version": "2.0.0-colab-60ep",
+  "resolution": 640,
+  "framework": "ONNX",
+  "trained_on": "Google Colab Nvidia T4",
+  "dataset": "1180+ cinema dark phone dataset",
+  "updated_at": "2026-10-02T00:31:58.886134"
+}

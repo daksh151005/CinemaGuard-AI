@@ -1,0 +1,64 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Caches and tests
+.pytest_cache/
+.coverage
+htmlcov/
+.cache/
+
+# Environments
+.venv/
+.venv*/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Operating System files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Databases & local credentials
+*.db
+*.sqlite3
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs
+logs/
+*.log
+
+# Runtime captures & generated incidents
+latest_live_frame.jpg
+viewport_debug.jpg
+twilio_crop.png
+**/evidence/[0-9][0-9][0-9][0-9]/
+
+# ESP32 & Arduino build artifacts
+build/
+build_esp32/
+esp32_firmware/build/
+esp32_firmware/CinemaGuardESP32/
+*.bin
+*.elf
+*.hex
+
+# Large Training Datasets, Archives & Run logs
+training/runs/
+training/dataset/
+training/raw_dataset/
+training/yolo_dataset/
+*.zip
+*.tar.gz

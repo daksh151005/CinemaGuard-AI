@@ -1,0 +1,29 @@
+# CinemaGuard AI — AI Engine Configuration
+ai:
+  model: "ai/models/cinemaguard_best.onnx"
+  fallback_model: "ai/models/yolov8n.onnx"
+  model_registry: "ai/models/model_registry.json"
+  input_size: 320
+  confidence_threshold: 0.55
+  target_confidence_threshold: 0.38
+  nms_threshold: 0.40
+  num_threads: 4
+  target_classes:
+    - "cell phone"
+    - "cell_phone"
+    - "camera"
+  confirmation_frames: 3
+  confirmation_window_seconds: 3.0
+  spatial_iou_threshold: 0.20
+  enhance_low_light: true
+  dwell_required_seconds: 5.0
+  inference_interval: 1
+  roboflow:
+    enabled: false
+    api_key: "YOUR_ROBOFLOW_API_KEY"
+    workspace: "your-workspace"
+    workflow_id: "general-segmentation-api"
+    classes: "phone-qaR7"
+    api_url: "https://serverless.roboflow.com"
+
+

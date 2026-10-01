@@ -1,0 +1,17 @@
+# CinemaGuard AI — ESP32 Hardware Bridge Configuration
+esp32:
+  port: "/dev/ttyUSB0"
+  baudrate: 115200
+  timeout_seconds: 1.0
+  heartbeat_seconds: 2.0
+  heartbeat_timeout_seconds: 6.0
+  auto_reconnect: true
+  reconnect_interval_seconds: 3.0
+  buzzer_auto_silence_seconds: 15.0 # safety cutoff to prevent buzzer loop
+  ir_sensor:
+    enabled: true
+    pin: 34
+    active_low: true
+    seat_id: "B2"
+    fusion_confidence_boost: 0.15
+    fast_dwell_seconds: 3.5

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CinemaGuard AI — Visual Seat Calibration Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #06080e;
+      --bg-card: rgba(14, 19, 32, 0.85);
+      --border-card: rgba(45, 60, 95, 0.4);
+      --neon-cyan: #00f2fe;
+      --neon-emerald: #10b981;
+      --neon-red: #f43f5e;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 0%, #0d1527 0%, var(--bg-deep) 80%);
+      color: var(--text-main);
+      font-family: 'Outfit', sans-serif;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+
+    .header-title h1 { font-size: 20px; font-weight: 800; color: #fff; }
+    .header-title p { font-size: 12px; color: var(--neon-cyan); font-family: 'JetBrains Mono', monospace; }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary { background: var(--neon-cyan); color: #06080e; }
+    .btn-primary:hover { box-shadow: 0 0 15px rgba(0, 242, 254, 0.5); }
+    .btn-secondary { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .btn-danger { background: var(--neon-red); color: #fff; }
+
+    .studio-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+    }
+
+    .canvas-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 14px;
+      padding: 20px;
+      position: relative;
+    }
+
+    .canvas-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 242, 254, 0.3);
+    }
+
+    .canvas-viewport img {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: contain;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      cursor: crosshair;
+      z-index: 10;
+    }
+
+    .seats-list-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      height: 600px;
+    }
+
+    .seats-header {
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+
+    .seats-table-container {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .seat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+    }
+
+    .seat-row span.id {
+      color: var(--neon-cyan);
+      font-weight: 700;
+    }
+
+    .controls-bar {
+      margin-top: 15px;
+      display: flex;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <div class="header-title">
+        <h1>SEAT CALIBRATION STUDIO</h1>
+        <p>Interactive Auditorium Geometry Calibration</p>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <a href="/" class="btn btn-secondary">← BACK TO DASHBOARD</a>
+        <button class="btn btn-primary" onclick="saveSeatLayout()">💾 SAVE LAYOUT</button>
+      </div>
+    </header>
+
+    <div class="studio-layout">
+      <!-- Interactive Video Canvas -->
+      <div class="canvas-card">
+        <div class="canvas-viewport" id="viewport-box">
+          <img src="/video_feed" id="live-stream-feed" alt="Live Feed">
+          <canvas id="calibration-canvas"></canvas>
+        </div>
+        <div class="controls-bar">
+          <input type="text" id="new-seat-id" placeholder="Seat ID (e.g. A1)" style="background: rgba(0,0,0,0.5); border: 1px solid var(--border-card); color: #fff; padding: 8px 12px; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 13px;">
+          <button class="btn btn-secondary" onclick="clearCurrentPolygon()">CLEAR POINTS</button>
+          <button class="btn btn-secondary" onclick="generateDefaultGrid()">AUTO-GENERATE 3x4 GRID</button>
+        </div>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 12px;">
+          Instructions: Click 4 corner points on the video stream to define a seat boundary, enter Seat ID, and click to add.
+        </p>
+      </div>
+
+      <!-- Configured Seats List -->
+      <div class="seats-list-card">
+        <div class="seats-header">Defined Seating Geometry (<span id="seat-count">0</span>)</div>
+        <div class="seats-table-container" id="seats-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let seats = [];
+    let currentPoints = [];
+    const canvas = document.getElementById('calibration-canvas');
+    const ctx = canvas.getContext('2d');
+    const viewportBox = document.getElementById('viewport-box');
+
+    function resizeCanvas() {
+      canvas.width = viewportBox.clientWidth;
+      canvas.height = viewportBox.clientHeight;
+      drawCanvas();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    async function loadSeats() {
+      try {
+        const res = await fetch('/api/seats');
+        const data = await res.json();
+        seats = data.seats || [];
+        renderSeatsList();
+        drawCanvas();
+      } catch (e) {
+        console.error("Failed to load seats:", e);
+      }
+    }
+
+    function renderSeatsList() {
+      document.getElementById('seat-count').textContent = seats.length;
+      const container = document.getElementById('seats-list');
+      container.innerHTML = seats.map((s, idx) => `
+        <div class="seat-row" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px;">
+          <span class="id" style="font-weight: 700; color: var(--neon-cyan); width: 34px;">${s.id}</span>
+          <input type="text" placeholder="Phone (e.g. +91...)" value="${s.phone_number || ''}" onchange="seats[${idx}].phone_number = this.value.trim()" style="flex: 1; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); color: #fff; font-size: 11px; padding: 4px 6px; border-radius: 4px; font-family: monospace;">
+          <button class="btn btn-danger" style="padding: 2px 6px; font-size: 11px;" onclick="deleteSeat(${idx})">DEL</button>
+        </div>
+      `).join('');
+    }
+
+    function deleteSeat(idx) {
+      seats.splice(idx, 1);
+      renderSeatsList();
+      drawCanvas();
+    }
+
+    function drawCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw existing seats
+      seats.forEach(s => {
+        ctx.beginPath();
+        s.polygon.forEach((pt, idx) => {
+          const px = pt[0] * canvas.width;
+          const py = pt[1] * canvas.height;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(0, 242, 254, 0.15)';
+        ctx.fill();
+        ctx.strokeStyle = '#00f2fe';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Label
+        const firstPt = s.polygon[0];
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '12px "JetBrains Mono"';
+        ctx.fillText(s.id, firstPt[0] * canvas.width + 5, firstPt[1] * canvas.height + 15);
+      });
+
+      // Draw points currently being clicked
+      if (currentPoints.length > 0) {
+        ctx.beginPath();
+        currentPoints.forEach((pt, idx) => {
+          const px = pt[0] * canvas.width;
+          const py = pt[1] * canvas.height;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+
+          // Draw vertex handles
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(px, py, 4, 0, 2 * Math.PI);
+          ctx.fill();
+        });
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const normX = (e.clientX - rect.left) / canvas.width;
+      const normY = (e.clientY - rect.top) / canvas.height;
+
+      currentPoints.push([Number(normX.toFixed(3)), Number(normY.toFixed(3))]);
+
+      if (currentPoints.length === 4) {
+        const idInput = document.getElementById('new-seat-id');
+        const seatId = idInput.value.trim().toUpperCase() || ('S' + (seats.length + 1));
+        seats.push({
+          id: seatId,
+          row: seatId.charAt(0),
+          number: parseInt(seatId.slice(1)) || 1,
+          polygon: [...currentPoints]
+        });
+        currentPoints = [];
+        idInput.value = '';
+        renderSeatsList();
+      }
+
+      drawCanvas();
+    });
+
+    function clearCurrentPolygon() {
+      currentPoints = [];
+      drawCanvas();
+    }
+
+    function generateDefaultGrid() {
+      const rows = ['A', 'B', 'C'];
+      const cols = 4;
+      const newGrid = [];
+      for (let r = 0; r < rows.length; r++) {
+        const y1 = 0.20 + r * 0.25;
+        const y2 = y1 + 0.20;
+        for (let c = 1; c <= cols; c++) {
+          const x1 = 0.05 + (c - 1) * 0.23;
+          const x2 = x1 + 0.20;
+          newGrid.push({
+            id: `${rows[r]}${c}`,
+            row: rows[r],
+            number: c,
+            polygon: [
+              [Number(x1.toFixed(3)), Number(y1.toFixed(3))],
+              [Number(x2.toFixed(3)), Number(y1.toFixed(3))],
+              [Number(x2.toFixed(3)), Number(y2.toFixed(3))],
+              [Number(x1.toFixed(3)), Number(y2.toFixed(3))]
+            ]
+          });
+        }
+      }
+      seats = newGrid;
+      renderSeatsList();
+      drawCanvas();
+    }
+
+    async function saveSeatLayout() {
+      try {
+        const res = await fetch('/api/seats', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({seats: seats, coordinate_type: 'normalized'})
+        });
+        const resp = await res.json();
+        alert(resp.message || "Layout saved successfully!");
+      } catch (e) {
+        alert("Failed to save seat layout: " + e);
+      }
+    }
+
+    window.onload = () => {
+      resizeCanvas();
+      loadSeats();
+    };
+  </script>
+</body>
+</html>

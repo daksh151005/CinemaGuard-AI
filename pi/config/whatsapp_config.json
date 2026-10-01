@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "provider": "twilio",
+  "phone_number": "+916306888589",
+  "cooldown_seconds": 60,
+  "twilio": {
+    "account_sid": "YOUR_TWILIO_ACCOUNT_SID",
+    "auth_token": "YOUR_TWILIO_AUTH_TOKEN",
+    "from_number": "whatsapp:+14155238886",
+    "content_sid": ""
+  },
+  "api_key": "",
+  "webhook_url": ""
+}
