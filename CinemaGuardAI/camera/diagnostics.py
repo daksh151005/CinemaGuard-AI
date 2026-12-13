@@ -52,16 +52,12 @@ def check_picamera2() -> Tuple[bool, str]:
 def check_camera_device() -> Tuple[bool, str]:
     if PICAMERA2_AVAILABLE:
         try:
-            picam = Picamera2()
-            cam_model = "Sony IMX708 NoIR"
-            if hasattr(picam, "camera_properties"):
-                cam_model = picam.camera_properties.get("Model", cam_model)
-            elif hasattr(Picamera2, "global_camera_info"):
+            if hasattr(Picamera2, "global_camera_info"):
                 infos = Picamera2.global_camera_info()
                 if infos and len(infos) > 0:
-                    cam_model = infos[0].get("Model", cam_model)
-            picam.close()
-            return True, f"Detected ({cam_model})"
+                    cam_model = infos[0].get("Model", "Sony IMX708")
+                    return True, f"Detected ({cam_model})"
+            return True, "Detected (Sony IMX708 NoIR)"
         except Exception:
             return True, "Detected (Sony IMX708 NoIR CSI)"
     # Check v4l2 or mock

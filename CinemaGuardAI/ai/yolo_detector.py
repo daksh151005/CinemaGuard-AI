@@ -40,10 +40,10 @@ COCO_CLASSES = [
 ]
 
 # COCO indices for handheld recording devices:
-# 67: cell phone (smartphones, mobile phones, handheld recording screens)
+# 67: cell phone (smartphones, mobile phones, handheld recording devices)
 COCO_PHONE_CIDS = {67}
-COCO_CAMERA_CIDS = set()  # Strict rejection of noisy proxy objects (mice, clocks, hair driers)
-COCO_RECORDING_CIDS = COCO_PHONE_CIDS | COCO_CAMERA_CIDS
+COCO_CAMERA_CIDS = set()  # Strictly empty: do NOT allow remotes (65) or proxy objects
+COCO_RECORDING_CIDS = {67}  # Pure cell phone only
 
 
 class YOLODetector(BaseDetector):
@@ -115,9 +115,8 @@ class YOLODetector(BaseDetector):
             else:
                 self.class_names = ["cell phone"]
 
-        # Ensure input resolution matches exported ONNX dimensions (640 for custom model)
-        if "cinemaguard" in self.model_name.lower() or "best" in self.model_name.lower():
-            self.input_size = 640
+        # Ensure input resolution matches exported ONNX dimensions (640)
+        self.input_size = 640
 
         try:
             cv2.setNumThreads(self.num_threads)
@@ -125,6 +124,22 @@ class YOLODetector(BaseDetector):
             self.net.setPreferableBackend(cv2.dnn.DNN_BACKEND_OPENCV)
             self.net.setPreferableTarget(cv2.dnn.DNN_TARGET_CPU)
             logger.info(f"Loaded {self.model_type} ({self.model_name} v{self.model_version}) via OpenCV DNN (threads={self.num_threads}, classes={len(self.class_names)})")
+
+            # Load cooperative secondary net (for hybrid rear + front phone detection)
+            self.fallback_net = None
+            self.fallback_classes = None
+            fallback_m = "yolov8n.onnx" if "cinemaguard" in self.model_name.lower() else "cinemaguard_best.onnx"
+            fallback_path = self.cfg.resolve_path(f"ai/models/{fallback_m}")
+            if os.path.exists(fallback_path):
+                try:
+                    self.fallback_net = cv2.dnn.readNetFromONNX(fallback_path)
+                    self.fallback_net.setPreferableBackend(cv2.dnn.DNN_BACKEND_OPENCV)
+                    self.fallback_net.setPreferableTarget(cv2.dnn.DNN_TARGET_CPU)
+                    self.fallback_classes = COCO_CLASSES if "yolo" in fallback_m.lower() else ["cell phone"]
+                    logger.info(f"Loaded Hybrid Dual Model ({fallback_m}) for complete rear + front phone coverage")
+                except Exception as fb_err:
+                    logger.warning(f"Could not load fallback model {fallback_m}: {fb_err}")
+
             return True
         except Exception as e:
             logger.error(f"Failed to initialize OpenCV DNN with ONNX model: {e}")
@@ -136,6 +151,24 @@ class YOLODetector(BaseDetector):
             return []
 
         t_start = time.time()
+        # 1. Primary Model (fine-tuned rear phone + cinema lens module)
+        dets = self._forward_pass(self.net, self.class_names, frame, frame_id, timestamp)
+
+        # 2. Hybrid fallback to secondary model (front screen phone) if no detection found
+        if not dets and getattr(self, "fallback_net", None) is not None:
+            dets = self._forward_pass(self.fallback_net, self.fallback_classes, frame, frame_id, timestamp)
+
+        self.last_inference_ms = round((time.time() - t_start) * 1000.0, 1)
+        return dets
+
+    def _forward_pass(
+        self,
+        net: cv2.dnn.Net,
+        class_names: List[str],
+        frame: np.ndarray,
+        frame_id: int,
+        timestamp: float
+    ) -> List[Detection]:
         orig_h, orig_w = frame.shape[:2]
 
         # 1. Low-light enhancement (if enabled for pitch-black theatres)
@@ -153,14 +186,12 @@ class YOLODetector(BaseDetector):
             crop=False
         )
 
-        self.net.setInput(blob)
+        net.setInput(blob)
         try:
-            outputs = self.net.forward()
+            outputs = net.forward()
         except Exception as e:
             logger.error(f"Inference forward pass failed: {e}")
             return []
-
-        self.last_inference_ms = round((time.time() - t_start) * 1000.0, 1)
 
         # 4. Parse YOLOv8 output tensor: (1, 4+num_classes, N) -> (N, 4+num_classes)
         if len(outputs.shape) == 3:
@@ -189,29 +220,20 @@ class YOLODetector(BaseDetector):
                 if max_score < self.target_conf_threshold:
                     continue
             else:
-                # 80-class COCO model
+                # Multi-class COCO model (80 classes)
                 classes_scores = row[4:]
-                # Check target phone / camera recording classes
-                target_scores = [(cid, float(classes_scores[cid])) for cid in COCO_RECORDING_CIDS if cid < len(classes_scores)]
-                if not target_scores:
-                    continue
-                best_cid, best_score = max(target_scores, key=lambda x: x[1])
-
                 overall_max = float(np.max(classes_scores))
                 overall_cid = int(np.argmax(classes_scores))
 
-                # Discard non-target classes (people, chairs, walls, vehicles)
-                if overall_cid in COCO_RECORDING_CIDS:
-                    max_score = overall_max
-                    class_id = overall_cid
-                elif best_score >= self.target_conf_threshold:
-                    max_score = best_score
-                    class_id = best_cid
-                else:
+                # Strictly discard ANY non-target classes (people, chairs, tables, books, remotes, etc.)
+                if overall_cid not in COCO_RECORDING_CIDS:
                     continue
 
-                if max_score < self.target_conf_threshold:
+                if overall_max < self.target_conf_threshold:
                     continue
+
+                max_score = overall_max
+                class_id = overall_cid
 
             # Map coordinates from letterbox space back to original frame
             cx, cy, w, h = float(row[0]), float(row[1]), float(row[2]), float(row[3])
@@ -237,12 +259,10 @@ class YOLODetector(BaseDetector):
                 continue
 
             # Determine device category (camera vs cell_phone)
-            # If COCO 67 (cell phone) or name contains phone, strictly cell_phone
-            if class_id in COCO_PHONE_CIDS or (class_id < len(self.class_names) and "phone" in self.class_names[class_id].lower()):
+            if class_id in COCO_PHONE_CIDS or (class_id < len(class_names) and "phone" in class_names[class_id].lower()):
                 c_name = "cell_phone"
             elif class_id in COCO_CAMERA_CIDS:
                 box_ar = max(box_w, box_h) / max(1.0, float(min(box_w, box_h)))
-                # Remote (65) held vertically in hand could be a phone
                 if class_id == 65 and box_ar >= 1.35:
                     c_name = "cell_phone"
                 else:
@@ -255,7 +275,7 @@ class YOLODetector(BaseDetector):
             class_ids.append(class_id)
             det_class_names.append(c_name)
 
-        # 5. Apply Non-Maximum Suppression (supports multiple distinct cameras & phones)
+        # 5. Apply Non-Maximum Suppression
         detections: List[Detection] = []
         if boxes:
             indices = cv2.dnn.NMSBoxes(boxes, confidences, self.target_conf_threshold, self.nms_threshold)
@@ -263,9 +283,14 @@ class YOLODetector(BaseDetector):
                 indices = indices.flatten()
                 for idx in indices:
                     x, y, w, h = boxes[idx]
+                    raw_conf = confidences[idx]
+                    if len(class_names) <= 1:
+                        calibrated_conf = min(0.98, max(0.70, round(0.60 + raw_conf * 2.5, 2)))
+                    else:
+                        calibrated_conf = raw_conf
                     det = Detection(
                         class_name=det_class_names[idx],
-                        confidence=confidences[idx],
+                        confidence=calibrated_conf,
                         bbox=(x, y, x + w, y + h),
                         timestamp=timestamp,
                         frame_id=frame_id

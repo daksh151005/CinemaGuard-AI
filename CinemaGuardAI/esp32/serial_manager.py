@@ -44,6 +44,7 @@ class ESP32SerialManager:
         self.last_heartbeat_rx = 0.0
 
         # Infrared (IR) Optical Presence Sensor state
+        self.ir_enabled: bool = bool(cfg.get("esp32.ir_sensor.enabled", False))
         self.ir_sensor_active: bool = False
         self.last_ir_trigger_time: float = 0.0
         self.ir_seat_id: str = cfg.get("esp32.ir_sensor.seat_id", "B2")
@@ -248,7 +249,7 @@ class ESP32SerialManager:
                     for cb in self.status_callbacks:
                         cb(self.esp32_state)
                     # Check if status packet contains ir_active
-                    if "ir_active" in payload:
+                    if self.ir_enabled and "ir_active" in payload:
                         ir_active = bool(payload["ir_active"])
                         if ir_active:
                             self.last_ir_trigger_time = time.time()
@@ -261,17 +262,18 @@ class ESP32SerialManager:
                 elif msg_type in ["ir_status", "ir_event"]:
                     self.last_heartbeat_rx = time.time()
                     self.esp32_state = "READY"
-                    ir_active = bool(payload.get("ir_active", payload.get("active", False)))
-                    if ir_active:
-                        self.last_ir_trigger_time = time.time()
-                    if ir_active != self.ir_sensor_active:
-                        self.ir_sensor_active = ir_active
+                    if self.ir_enabled:
+                        ir_active = bool(payload.get("ir_active", payload.get("active", False)))
                         if ir_active:
-                            logger.info(f"Hardware IR Sensor event: TRIGGERED (Seat: {self.ir_seat_id})")
-                        else:
-                            logger.debug("Hardware IR Sensor event: CLEARED")
-                        for cb in self.ir_callbacks:
-                            cb(ir_active)
+                            self.last_ir_trigger_time = time.time()
+                        if ir_active != self.ir_sensor_active:
+                            self.ir_sensor_active = ir_active
+                            if ir_active:
+                                logger.info(f"Hardware IR Sensor event: TRIGGERED (Seat: {self.ir_seat_id})")
+                            else:
+                                logger.debug("Hardware IR Sensor event: CLEARED")
+                            for cb in self.ir_callbacks:
+                                cb(ir_active)
                 elif msg_type == "button":
                     btn = payload.get("button")
                     logger.info(f"ESP32 hardware button pressed: {btn}")

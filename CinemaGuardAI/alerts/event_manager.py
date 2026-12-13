@@ -210,7 +210,7 @@ class EventManager:
             )
 
             evidence_rel_path = evidence_meta.get("evidence_path") if evidence_meta else None
-            ir_confirmed = bool(getattr(candidate, "ir_corroborated", False) or getattr(self.esp32, "ir_sensor_active", False))
+            ir_confirmed = False
 
             # 4. Insert into SQLite Database
             self.db.insert_event(

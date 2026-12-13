@@ -5,7 +5,7 @@
 set -e
 
 PI_USER="${1:-cinemaguardai}"
-PI_HOST="${2:-192.168.1.23}"
+PI_HOST="${2:-${PI_HOST:-10.6.18.133}}"
 PI_DIR="${3:-/home/cinemaguardai/CinemaGuardAI}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

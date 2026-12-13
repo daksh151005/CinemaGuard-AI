@@ -1,0 +1,6 @@
+path: /Users/dakshkumar/Desktop/CinemaGuard AI/training/rear_phone_dataset
+train: images/train
+val: images/val
+
+nc: 1
+names: ['cell phone']

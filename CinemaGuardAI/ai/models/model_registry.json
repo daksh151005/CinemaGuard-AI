@@ -1,9 +1,14 @@
 {
   "active_model": "cinemaguard_best.onnx",
-  "version": "2.0.0-colab-60ep",
+  "fallback_model": "yolov8n.onnx",
+  "version": "8.0.0-hybrid-dual",
   "resolution": 640,
   "framework": "ONNX",
-  "trained_on": "Google Colab Nvidia T4",
-  "dataset": "1180+ cinema dark phone dataset",
-  "updated_at": "2026-10-02T00:31:58.886134"
+  "type": "CINEMAGUARD DUAL PHONE ENGINE (REAR & FRONT)",
+  "classes": [
+    "cell phone"
+  ],
+  "trained_on": "CinemaGuard Boosted Rear Phone + COCO Cell Phone Dual Ensemble",
+  "dataset": "CinemaGuard Cinema Surveillance Dataset",
+  "updated_at": "2026-10-28T09:55:00"
 }

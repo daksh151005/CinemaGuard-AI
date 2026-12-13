@@ -167,8 +167,7 @@ class TemporalTracker:
 
         # 4. Check for temporal confirmation with seat-specific IR sensor acceleration
         confirmed_candidates: List[TrackedObject] = []
-        dwell_required = float(self.cfg.get("ai.dwell_required_seconds", 5.0))
-        fast_dwell = float(self.cfg.get("esp32.ir_sensor.fast_dwell_seconds", 3.5))
+        dwell_required = float(self.cfg.get("ai.dwell_required_seconds", 1.5))
 
         for track in self.active_tracks.values():
             # If seat_mapper provided, localize track to its seat
@@ -179,14 +178,8 @@ class TemporalTracker:
                     actual_confidence=track.average_confidence
                 )
 
-            # Strictly require track to match the physical IR sensor seat (e.g. B2)
-            if ir_active and track.assigned_seat == ir_seat:
-                track.ir_corroborated = True
-            else:
-                track.ir_corroborated = False
-
-            # Use fast dwell only if dual-sensor confirmed at this seat
-            target_dwell = fast_dwell if track.ir_corroborated else dwell_required
+            track.ir_corroborated = False
+            target_dwell = dwell_required
 
             if not track.alert_triggered:
                 dwell = max(0.0, current_time - track.first_seen)

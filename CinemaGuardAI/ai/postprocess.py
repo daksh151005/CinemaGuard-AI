@@ -11,12 +11,17 @@ import numpy as np
 
 def enhance_low_light(frame: np.ndarray, clip_limit: float = 2.2, tile_grid_size: Tuple[int, int] = (8, 8)) -> np.ndarray:
     """
-    Applies dual-stage enhancement optimized for revealing dark phone chassis,
-    camera bump modules, and hand postures in dark theatre environments:
-    1. Gamma correction (gamma=0.75) to elevate shadow detail without blowing highlights.
-    2. CLAHE (Contrast Limited Adaptive Histogram Equalization) on L-channel in LAB space.
+    Applies adaptive dual-stage enhancement optimized for dark cinema theater environments:
+    - If ambient light is normal (mean luminance > 55), returns the unaltered frame to preserve
+      natural contrast and prevent color distortion on NoIR sensors.
+    - If dark (mean luminance <= 55), applies gamma correction + CLAHE on L-channel.
     """
     if frame is None or frame.size == 0:
+        return frame
+
+    # Auto-adaptive: do not distort well-lit frames (e.g. testing in lit room)
+    mean_lum = float(np.mean(frame))
+    if mean_lum > 55.0:
         return frame
 
     # Stage 1: Gamma correction for dark tones
@@ -77,24 +82,29 @@ def validate_phone_geometry(
     if w <= 0 or h <= 0:
         return False
 
+    # Ceiling light fixture rejection (only if extremely high up and blown out white)
+    if y1 < int(frame_h * 0.04) and raw_frame is not None:
+        crop_top = raw_frame[max(0, y1):min(frame_h, y2), max(0, x1):min(frame_w, x2)]
+        if crop_top.size > 0 and float(crop_top.mean()) > 235:
+            return False
+
     # 1. Aspect Ratio check:
-    # Modern phones range from 1.30:1 to 2.40:1 (portrait or landscape).
-    # Rejects squarish wall switches/sockets (1.00 - 1.20) and elongated bars (> 3.0).
+    # Smartphones in recording posture range from 1.02 to 3.20 (accounting for hand grip)
     aspect_ratio = max(w, h) / float(min(w, h))
-    if not (1.25 <= aspect_ratio <= 2.95):
+    if not (1.02 <= aspect_ratio <= 3.20):
         return False
 
     # 2. Minimum dimension & Area check
-    if min(w, h) < 16 or max(w, h) < 28:
-        return False
-
     area = w * h
-    if area < 350:
+    if min(w, h) < 10 or area < 100:
         return False
 
-    # 3. Maximum area check (device cannot be larger than 35% of auditorium view)
-    total_area = frame_w * frame_h
-    if area > (0.35 * total_area):
+    # 3. Maximum dimension check (Wall / Giant Furniture Rejection)
+    # Allows both close-up (laptop/desk) and distant (auditorium row) phones
+    max_w = int(frame_w * 0.55)
+    max_h = int(frame_h * 0.70)
+    max_area = int(frame_w * frame_h * 0.35)
+    if w > max_w or h > max_h or area > max_area:
         return False
 
     # 4. Glare, Flatness, & Wall-plate Rejection

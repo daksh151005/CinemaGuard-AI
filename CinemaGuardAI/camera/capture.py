@@ -45,6 +45,7 @@ class Picamera2Device(BaseCaptureDevice):
             )
             self.picam2.configure(config)
             self.picam2.start()
+            time.sleep(0.5)
             logger.info(f"Picamera2 successfully initialized (native BGR888): {self.width}x{self.height} @ {self.fps} FPS")
             return True
         except Exception as e:
@@ -87,22 +88,38 @@ class OpenCVCaptureDevice(BaseCaptureDevice):
         # Check if integer device index
         try:
             src = int(self.source)
-        except ValueError:
+        except (ValueError, TypeError):
             src = self.source
 
-        if isinstance(src, str) and not os.path.exists(src):
-            logger.warning(f"Mock source file {src} not found. Creating synthetic theatre video feed.")
+        # 1. Try specified source first
+        if isinstance(src, int) or (isinstance(src, str) and os.path.exists(src)):
+            self.cap = cv2.VideoCapture(src)
+            if self.cap.isOpened():
+                self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+                self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+                self.cap.set(cv2.CAP_PROP_FPS, self.fps)
+                logger.info(f"OpenCV capture device opened: {self.source} ({self.width}x{self.height})")
+                return True
+
+        # 2. Try live local webcam (index 0)
+        logger.info("Mock source unavailable or unset. Attempting live webcam (index 0)...")
+        self.cap = cv2.VideoCapture(0)
+        if self.cap.isOpened():
+            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+            self.cap.set(cv2.CAP_PROP_FPS, self.fps)
+            logger.info(f"OpenCV live webcam (index 0) opened successfully ({self.width}x{self.height})")
             return True
 
-        self.cap = cv2.VideoCapture(src)
-        if not self.cap.isOpened():
-            logger.warning(f"Unable to open OpenCV capture device: {self.source}")
-            return False
+        # 3. Fallback to demo video if available
+        demo_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "demo", "theatre_demo.mp4")
+        if os.path.exists(demo_path):
+            self.cap = cv2.VideoCapture(demo_path)
+            if self.cap.isOpened():
+                logger.info(f"OpenCV fallback demo video opened: {demo_path}")
+                return True
 
-        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
-        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
-        self.cap.set(cv2.CAP_PROP_FPS, self.fps)
-        logger.info(f"OpenCV capture device opened: {self.source} ({self.width}x{self.height})")
+        logger.warning(f"Unable to open OpenCV capture device: {self.source}. Creating synthetic theatre video feed.")
         return True
 
     def read_frame(self) -> Tuple[bool, Optional[np.ndarray]]:

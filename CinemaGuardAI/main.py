@@ -175,21 +175,18 @@ class CinemaGuardSystem:
                 logger.error(f"Detector inference error on frame {frame_id}: {e}", exc_info=True)
                 detections = []
 
-            # 2. Update Temporal Tracker with Hardware IR sensor corroboration
-            ir_active = bool(getattr(self.esp32, "ir_sensor_active", False))
-            ir_seat = str(self.cfg.get("esp32.ir_sensor.seat_id", "B2"))
+            # 2. Update Temporal Tracker (Pure Vision AI mode, IR sensor removed)
             annotated_dets, confirmed_candidates = self.tracker.update(
                 detections,
                 ts,
-                ir_active=ir_active,
+                ir_active=False,
                 seat_mapper=self.seat_mapper,
                 frame_w=w,
-                frame_h=h,
-                ir_seat=ir_seat
+                frame_h=h
             )
 
             # Format active tracks for multi-phone state synchronization
-            fast_dwell = float(self.cfg.get("esp32.ir_sensor.fast_dwell_seconds", 3.5))
+            dwell_req = float(self.cfg.get("ai.dwell_required_seconds", 1.5))
             active_tracks_list = []
             for tid, trk in self.tracker.active_tracks.items():
                 cand_seat = self.seat_mapper.map_box_to_seat(
@@ -197,7 +194,6 @@ class CinemaGuardSystem:
                     min_confidence=0.15,
                     actual_confidence=trk.average_confidence
                 )
-                target_dwell = fast_dwell if getattr(trk, "ir_corroborated", False) else 5.0
                 active_tracks_list.append({
                     "track_id": tid,
                     "seat": cand_seat,
@@ -205,15 +201,14 @@ class CinemaGuardSystem:
                     "confidence": round(trk.average_confidence, 2),
                     "bbox": list(trk.current_bbox),
                     "dwell_time": getattr(trk, "dwell_time", 0.0),
-                    "dwell_required": target_dwell,
-                    "ir_corroborated": getattr(trk, "ir_corroborated", False),
+                    "dwell_required": dwell_req,
+                    "ir_corroborated": False,
                     "alert_triggered": trk.alert_triggered
                 })
 
-            # Prioritize threats: IR-corroborated first, then longest dwell, then highest confidence
+            # Prioritize threats by longest dwell, then highest confidence
             active_tracks_list.sort(
                 key=lambda t: (
-                    1 if t.get("ir_corroborated") else 0,
                     t.get("dwell_time", 0.0),
                     t.get("confidence", 0.0)
                 ),
@@ -247,8 +242,7 @@ class CinemaGuardSystem:
                     annotated_frame = frame.copy()
                     x1, y1, x2, y2 = candidate.current_bbox
                     cv2.rectangle(annotated_frame, (x1, y1), (x2, y2), (0, 0, 255), 2)
-                    ir_tag = " (IR+AI)" if getattr(candidate, "ir_corroborated", False) else ""
-                    label = f"{candidate.class_name.upper()} {candidate.average_confidence*100:.0f}%{ir_tag}"
+                    label = f"{candidate.class_name.upper()} {candidate.average_confidence*100:.0f}%"
                     cv2.putText(annotated_frame, label, (x1, max(15, y1 - 6)),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 255), 2)
 

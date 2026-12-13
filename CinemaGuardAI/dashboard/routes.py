@@ -236,10 +236,10 @@ def get_status():
         "ai_status": "OK" if (_detector and _detector.net) else "OFFLINE",
         "esp32_status": esp_status.get("state", "OFFLINE"),
         "ir_sensor": {
-            "active": esp_status.get("ir_sensor_active", False),
-            "status": "TRIGGERED" if esp_status.get("ir_sensor_active", False) else "IDLE",
-            "seat": esp_status.get("ir_seat", "B2"),
-            "last_trigger": esp_status.get("last_ir_trigger", 0.0)
+            "active": False,
+            "status": "DISABLED",
+            "seat": "N/A",
+            "last_trigger": 0.0
         },
         "current_alert": state_dict["current_alert"],
         "current_candidate": state_dict.get("current_candidate"),

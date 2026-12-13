@@ -50,9 +50,12 @@ class CameraManager:
         self.auto_reconnect = cfg.get("camera.auto_reconnect", True)
         self.reconnect_delay = cfg.get("camera.reconnect_delay_seconds", 3.0)
 
-        # Resolve mock source path
-        mock_rel = cfg.get("camera.mock_source", "demo/theatre_demo.mp4")
-        self.mock_source = cfg.resolve_path(mock_rel)
+        # Resolve mock source path (0 / "0" / "webcam" for live webcam; or video path)
+        mock_val = cfg.get("camera.mock_source", 0)
+        if str(mock_val).strip() in ["0", "webcam"]:
+            self.mock_source = 0
+        else:
+            self.mock_source = cfg.resolve_path(str(mock_val))
 
         self.device: Optional[BaseCaptureDevice] = None
         self.running = False

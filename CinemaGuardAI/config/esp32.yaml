@@ -9,7 +9,7 @@ esp32:
   reconnect_interval_seconds: 3.0
   buzzer_auto_silence_seconds: 15.0 # safety cutoff to prevent buzzer loop
   ir_sensor:
-    enabled: true
+    enabled: false
     pin: 34
     active_low: true
     seat_id: "B2"

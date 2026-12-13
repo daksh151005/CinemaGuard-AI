@@ -9,6 +9,17 @@
 #include <Adafruit_ILI9341.h>
 #include "hardware.h"
 
+// Subclass to override Adafruit_GFX width/height bounds for full 320x240 coverage
+class FixedILI9341 : public Adafruit_ILI9341 {
+public:
+  FixedILI9341(int8_t cs, int8_t dc, int8_t rst) : Adafruit_ILI9341(cs, dc, rst) {}
+  void setPhysicalDimensions(uint8_t r, int16_t w, int16_t h) {
+    setRotation(r);
+    _width = w;
+    _height = h;
+  }
+};
+
 class DisplayManager {
 public:
   DisplayManager();
@@ -25,7 +36,7 @@ public:
 
 private:
   Adafruit_SSD1306 oled;
-  Adafruit_ILI9341 tft;
+  FixedILI9341 tft;
   bool oledAvailable;
   bool tftAvailable;
 

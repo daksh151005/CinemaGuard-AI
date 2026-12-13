@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
+import os
 import time
 import pexpect
 
-HOST = "192.168.1.23"
+HOST = os.environ.get("PI_HOST", "10.6.18.133")
 USER = "cinemaguardai"
 PASSWORD = "Sdr@3232"
 

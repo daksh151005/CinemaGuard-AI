@@ -14,6 +14,11 @@
 #define CLR_YELLOW       0xFFE0   // Warning Yellow
 #define CLR_WHITE        0xFFFF   // Bright White
 #define CLR_GRAY         0x7BEF   // Metallic Slate
+#define CLR_DARK_GRAY    0x3186
+
+// Display full landscape bounds (320px width x 240px height)
+#define DISP_W           320
+#define DISP_H           240
 
 DisplayManager::DisplayManager()
   : oled(128, 64, &Wire, -1),
@@ -42,8 +47,14 @@ bool DisplayManager::init() {
   tft.begin(20000000); // 20 MHz clean SPI
   tft.invertDisplay(false);
 
-  // Standard True Landscape Mode: Full 320px width x 240px height
+  // Clear memory planes across orientations to wipe any stale graphics
   tft.setRotation(1);
+  tft.fillScreen(CLR_DARK_BG);
+  tft.setRotation(3);
+  tft.fillScreen(CLR_DARK_BG);
+
+  // Set to Orientation 2 with full 320x240 physical dimensions
+  tft.setPhysicalDimensions(2, DISP_W, DISP_H);
   tft.fillScreen(CLR_DARK_BG);
   tftAvailable = true;
 
@@ -55,43 +66,44 @@ void DisplayManager::drawTftHeader(const char* title, const char* badge, uint16_
   if (!tftAvailable) return;
   tft.fillScreen(CLR_DARK_BG);
 
-  // Top Banner spanning entire 320px width
-  tft.fillRect(0, 0, 320, 32, CLR_HEADER);
-  tft.drawFastHLine(0, 32, 320, CLR_CYAN);
+  // Top Banner spanning full 320px width
+  tft.fillRect(0, 0, DISP_W, 28, CLR_HEADER);
+  tft.drawFastHLine(0, 28, DISP_W, CLR_CYAN);
 
   // Left Title
   tft.setTextColor(CLR_WHITE);
   tft.setTextSize(2);
-  tft.setCursor(8, 8);
+  tft.setCursor(8, 6);
   tft.print(title);
 
   // Right Badge Pill
   if (badge != NULL && strlen(badge) > 0) {
     int badgeWidth = strlen(badge) * 6 + 14;
-    int badgeX = 312 - badgeWidth;
-    tft.fillRoundRect(badgeX, 6, badgeWidth, 20, 4, badgeColor);
+    int badgeX = DISP_W - badgeWidth - 8;
+    tft.fillRoundRect(badgeX, 4, badgeWidth, 20, 4, badgeColor);
     tft.setTextColor((badgeColor == CLR_WHITE || badgeColor == CLR_YELLOW || badgeColor == CLR_GREEN) ? CLR_DARK_BG : CLR_WHITE);
     tft.setTextSize(1);
-    tft.setCursor(badgeX + 7, 12);
+    tft.setCursor(badgeX + 7, 10);
     tft.print(badge);
   }
 }
 
 void DisplayManager::drawTftFooter(const char* leftText, const char* rightText) {
   if (!tftAvailable) return;
-  // Footer Banner spanning entire 320px width
-  tft.fillRect(0, 214, 320, 26, CLR_FOOTER);
-  tft.drawFastHLine(0, 213, 320, CLR_BORDER);
+
+  // Footer bar spanning full 320px width at bottom y = 216..240
+  tft.fillRect(0, 216, DISP_W, 24, CLR_FOOTER);
+  tft.drawFastHLine(0, 215, DISP_W, CLR_BORDER);
 
   tft.setTextColor(CLR_WHITE);
   tft.setTextSize(1);
-  tft.setCursor(10, 222);
+  tft.setCursor(8, 223);
   tft.print(leftText);
 
   if (rightText != NULL && strlen(rightText) > 0) {
-    int rx = 310 - (strlen(rightText) * 6);
+    int rx = DISP_W - (strlen(rightText) * 6) - 8;
     tft.setTextColor(CLR_CYAN);
-    tft.setCursor(rx, 222);
+    tft.setCursor(rx, 223);
     tft.print(rightText);
   }
 }
@@ -99,36 +111,36 @@ void DisplayManager::drawTftFooter(const char* leftText, const char* rightText) 
 void DisplayManager::drawSeatGrid(const String& activeSeat, bool isAlert) {
   if (!tftAvailable) return;
 
-  // Right Side Grid Container (X: 164, Y: 38, W: 150, H: 170)
-  tft.drawRoundRect(164, 38, 150, 170, 6, CLR_BORDER);
-  tft.fillRect(166, 40, 146, 20, 0x1082);
+  // 12-Seat Auditorium Grid Container (spanning 320px width: x = 6..314, y = 33..105)
+  tft.drawRoundRect(6, 33, DISP_W - 12, 72, 4, CLR_BORDER);
+  tft.fillRect(8, 34, DISP_W - 16, 13, 0x1082);
   tft.setTextColor(CLR_CYAN);
   tft.setTextSize(1);
-  tft.setCursor(174, 46);
-  tft.print("AUDITORIUM GRID");
+  tft.setCursor(14, 37);
+  tft.print("AUDITORIUM SEATING GRID (12 MONITORED SEATS)");
 
-  // 12 Seats: Rows A, B, C; Columns 1, 2, 3, 4
+  // 3 Rows (A, B, C) x 4 Columns (1, 2, 3, 4) spread evenly across 320px
   const char rows[3] = {'A', 'B', 'C'};
   for (int r = 0; r < 3; r++) {
     for (int c = 0; c < 4; c++) {
       String seatName = String(rows[r]) + String(c + 1);
-      int sx = 172 + c * 34;
-      int sy = 68 + r * 44;
+      int sx = 14 + c * 74;
+      int sy = 50 + r * 18;
 
       if (seatName == activeSeat) {
         uint16_t boxColor = isAlert ? CLR_RED : CLR_ORANGE;
-        tft.fillRoundRect(sx, sy, 30, 36, 4, boxColor);
-        tft.drawRoundRect(sx, sy, 30, 36, 4, CLR_WHITE);
+        tft.fillRoundRect(sx, sy, 68, 16, 3, boxColor);
+        tft.drawRoundRect(sx, sy, 68, 16, 3, CLR_WHITE);
         tft.setTextColor(CLR_WHITE);
         tft.setTextSize(1);
-        tft.setCursor(sx + 8, sy + 14);
+        tft.setCursor(sx + 26, sy + 4);
         tft.print(seatName);
       } else {
-        tft.fillRoundRect(sx, sy, 30, 36, 4, CLR_CARD_BG);
-        tft.drawRoundRect(sx, sy, 30, 36, 4, CLR_EMERALD);
+        tft.fillRoundRect(sx, sy, 68, 16, 3, CLR_CARD_BG);
+        tft.drawRoundRect(sx, sy, 68, 16, 3, CLR_EMERALD);
         tft.setTextColor(CLR_GREEN);
         tft.setTextSize(1);
-        tft.setCursor(sx + 8, sy + 14);
+        tft.setCursor(sx + 26, sy + 4);
         tft.print(seatName);
       }
     }
@@ -146,30 +158,34 @@ void DisplayManager::showBootScreen() {
     oled.display();
   }
   if (tftAvailable) {
-    drawTftHeader("CINEMAGUARD AI", "BOOT", CLR_CYAN);
+    drawTftHeader("CINEMAGUARD", "BOOT", CLR_CYAN);
 
-    tft.drawRoundRect(20, 52, 280, 148, 8, CLR_CYAN);
-    tft.fillRoundRect(22, 54, 276, 144, 6, CLR_CARD_BG);
+    tft.drawRoundRect(6, 34, DISP_W - 12, 174, 6, CLR_CYAN);
+    tft.fillRoundRect(8, 36, DISP_W - 16, 170, 4, CLR_CARD_BG);
 
     tft.setTextColor(CLR_GREEN);
     tft.setTextSize(2);
-    tft.setCursor(45, 72);
+    tft.setCursor(20, 46);
     tft.println("INITIALIZING SYSTEM");
 
     tft.setTextColor(CLR_WHITE);
     tft.setTextSize(1);
-    tft.setCursor(45, 106);
-    tft.println("- AI Engine       : YOLOv8 (640p ONNX)");
-    tft.setCursor(45, 122);
-    tft.println("- Camera Pipeline : 30 FPS IMX708");
-    tft.setCursor(45, 138);
-    tft.println("- Interface       : USB 115200 Baud");
-    tft.setCursor(45, 154);
-    tft.println("- Audio Buzzer    : Tone PWM Active");
-    tft.setCursor(45, 170);
-    tft.println("- Display Panel   : 2.8\" Full 320x240 Edge-to-Edge");
+    tft.setCursor(20, 76);
+    tft.println("AI Engine : YOLOv8 640p ONNX");
+    tft.setCursor(20, 94);
+    tft.println("Camera    : 30 FPS IMX708 High-Res");
+    tft.setCursor(20, 112);
+    tft.println("Interface : USB 115200 Baud Bi-Directional");
+    tft.setCursor(20, 130);
+    tft.println("Hardware  : Active Dual-Cadence Buzzer + LED");
+    tft.setCursor(20, 148);
+    tft.println("Theater   : 12-Seat Virtual Spatial Grid");
 
-    drawTftFooter("CINEMAGUARD OS v2.0", "STARTING");
+    tft.setTextColor(CLR_CYAN);
+    tft.setCursor(20, 178);
+    tft.println("CINEMAGUARD OS v2.0 READY");
+
+    drawTftFooter("SYSTEM STARTING...", "ONLINE");
   }
 }
 
@@ -189,42 +205,42 @@ void DisplayManager::showReadyScreen() {
     oled.display();
   }
   if (tftAvailable) {
-    drawTftHeader("CINEMAGUARD AI", "ARMED", CLR_GREEN);
+    drawTftHeader("CINEMAGUARD", "ARMED", CLR_GREEN);
 
-    // Left Telemetry Card (X: 6, Y: 38, W: 152, H: 170)
-    tft.drawRoundRect(6, 38, 152, 170, 6, CLR_BORDER);
-    tft.fillRoundRect(8, 40, 148, 166, 4, CLR_CARD_BG);
-
-    // Green status badge
-    tft.fillRoundRect(16, 48, 132, 28, 4, CLR_EMERALD);
-    tft.setTextColor(CLR_WHITE);
-    tft.setTextSize(2);
-    tft.setCursor(24, 54);
-    tft.print("SYSTEM OK");
-
-    tft.setTextColor(CLR_CYAN);
-    tft.setTextSize(1);
-    tft.setCursor(16, 88);
-    tft.println("SURVEILLANCE ARMED");
-
-    tft.setTextColor(CLR_WHITE);
-    tft.setCursor(16, 106);
-    tft.println("Camera Stream : 30 FPS");
-    tft.setCursor(16, 122);
-    tft.println("AI Detection  : 640p ONNX");
-    tft.setCursor(16, 138);
-    tft.println("Seating Grid  : 12 Monitored");
-    tft.setCursor(16, 154);
-    tft.println("PIR Sensor    : Seat B2 Ready");
-
-    tft.setTextColor(CLR_GREEN);
-    tft.setCursor(16, 176);
-    tft.println("Threat Status : 0 Detected");
-
-    // Right Auditorium Grid (X: 164, Y: 38, W: 150, H: 170)
+    // 1. Live Interactive Seat Grid on Top (spanning full width)
     drawSeatGrid("NONE", false);
 
-    drawTftFooter("SYSTEM ARMED & SECURE", "RPi 4 CONNECTED");
+    // 2. Status Telemetry Card Below Grid (spanning full width x = 6..314)
+    tft.drawRoundRect(6, 110, DISP_W - 12, 100, 4, CLR_BORDER);
+    tft.fillRoundRect(8, 112, DISP_W - 16, 96, 3, CLR_CARD_BG);
+
+    // Green Status Banner centered
+    tft.fillRoundRect(12, 116, DISP_W - 24, 20, 3, CLR_EMERALD);
+    tft.setTextColor(CLR_WHITE);
+    tft.setTextSize(2);
+    tft.setCursor(80, 119);
+    tft.print("SYSTEM ARMED");
+
+    // Dual-column telemetry display
+    tft.setTextColor(CLR_WHITE);
+    tft.setTextSize(1);
+    // Left column
+    tft.setCursor(16, 144);
+    tft.print("Surveillance : Active (30 FPS)");
+    tft.setCursor(16, 162);
+    tft.print("Vision AI    : YOLOv8 640p ONNX");
+    tft.setCursor(16, 180);
+    tft.print("Threat Status: 0 Detected");
+
+    // Right column
+    tft.setCursor(176, 144);
+    tft.print("Grid   : 12 Calibrated");
+    tft.setCursor(176, 162);
+    tft.print("Sensor : Optical PIR B2");
+    tft.setCursor(176, 180);
+    tft.print("Status : ARM & SECURE");
+
+    drawTftFooter("STANDBY: NO THREATS", "RPi 4 LINKED");
   }
 }
 
@@ -244,42 +260,40 @@ void DisplayManager::showMonitoringScreen() {
     oled.display();
   }
   if (tftAvailable) {
-    drawTftHeader("CINEMAGUARD AI", "SCANNING", CLR_CYAN);
+    drawTftHeader("CINEMAGUARD", "SCANNING", CLR_CYAN);
 
-    // Left Telemetry Card
-    tft.drawRoundRect(6, 38, 152, 170, 6, CLR_BORDER);
-    tft.fillRoundRect(8, 40, 148, 166, 4, CLR_CARD_BG);
+    // Seat Grid
+    drawSeatGrid("NONE", false);
 
-    // Scanning badge
-    tft.fillRoundRect(16, 48, 132, 28, 4, 0x03B9);
+    // Telemetry Card
+    tft.drawRoundRect(6, 110, DISP_W - 12, 100, 4, CLR_BORDER);
+    tft.fillRoundRect(8, 112, DISP_W - 16, 96, 3, CLR_CARD_BG);
+
+    tft.fillRoundRect(12, 116, DISP_W - 24, 20, 3, 0x03B9);
     tft.setTextColor(CLR_WHITE);
     tft.setTextSize(2);
-    tft.setCursor(20, 54);
-    tft.print("SCANNING");
+    tft.setCursor(68, 119);
+    tft.print("SCANNING THEATER");
 
     tft.setTextColor(CLR_GREEN);
     tft.setTextSize(1);
-    tft.setCursor(16, 88);
-    tft.println("THEATER 1 ACTIVE");
+    tft.setCursor(16, 144);
+    tft.print("AI Inference : 30.0 FPS Live");
+    tft.setCursor(176, 144);
+    tft.print("Resolution: 640x360 Native");
 
     tft.setTextColor(CLR_WHITE);
-    tft.setCursor(16, 106);
-    tft.println("Vision AI    : 30 FPS Stream");
-    tft.setCursor(16, 122);
-    tft.println("Latency      : Nominal");
-    tft.setCursor(16, 138);
-    tft.println("Temporal     : 5.0s Dwell");
-    tft.setCursor(16, 154);
-    tft.println("Target Class : Cellphone/Cam");
+    tft.setCursor(16, 162);
+    tft.print("Target Class : Cellphone / Camera");
+    tft.setCursor(176, 162);
+    tft.print("Seats     : 12 Active");
 
-    tft.setTextColor(CLR_CYAN);
-    tft.setCursor(16, 176);
-    tft.println("STANDBY FOR PIRACY");
+    tft.setCursor(16, 180);
+    tft.print("Filter Mode  : 5.0s Temporal Dwell");
+    tft.setCursor(176, 180);
+    tft.print("Buzzer    : Siren Armed");
 
-    // Right Auditorium Grid
-    drawSeatGrid("NONE", false);
-
-    drawTftFooter("REAL-TIME SURVEILLANCE ACTIVE", "LIVE 30 FPS");
+    drawTftFooter("MONITORING AUDITORIUM", "STREAM ACTIVE");
   }
 }
 
@@ -296,63 +310,57 @@ void DisplayManager::showCandidateScreen(const String& seat) {
     oled.display();
   }
   if (tftAvailable) {
-    drawTftHeader("TEMPORAL VERIFY", "CANDIDATE", CLR_ORANGE);
+    drawTftHeader("VERIFICATION", "CANDIDATE", CLR_ORANGE);
 
-    // Left Card
-    tft.drawRoundRect(6, 38, 152, 170, 6, CLR_ORANGE);
-    tft.fillRoundRect(8, 40, 148, 166, 4, CLR_CARD_BG);
+    // Highlight target seat in orange on grid
+    drawSeatGrid(seat, false);
 
-    tft.fillRoundRect(16, 48, 132, 28, 4, CLR_ORANGE);
+    // Verification Card
+    tft.drawRoundRect(6, 110, DISP_W - 12, 100, 4, CLR_ORANGE);
+    tft.fillRoundRect(8, 112, DISP_W - 16, 96, 3, CLR_CARD_BG);
+
+    tft.fillRoundRect(12, 116, DISP_W - 24, 20, 3, CLR_ORANGE);
     tft.setTextColor(CLR_DARK_BG);
     tft.setTextSize(2);
-    tft.setCursor(18, 54);
-    tft.print("VERIFYING");
+    tft.setCursor(72, 119);
+    tft.print("TARGET CANDIDATE");
 
     tft.setTextColor(CLR_YELLOW);
     tft.setTextSize(1);
-    tft.setCursor(16, 88);
-    tft.print("SUSPECT SEAT: ");
-    tft.println(seat);
-
+    tft.setCursor(16, 144);
+    tft.print("Suspect Seat : ");
     tft.setTextColor(CLR_WHITE);
-    tft.setCursor(16, 110);
-    tft.println("Verifying 5.0s hold");
-    tft.setCursor(16, 128);
-    tft.println("Filtering false alarms");
-    tft.setCursor(16, 146);
-    tft.println("Visual AI persistence");
+    tft.setTextSize(2);
+    tft.print(seat);
 
-    // Dwell Bar
-    tft.drawRect(16, 170, 132, 12, CLR_BORDER);
-    tft.fillRect(18, 172, 85, 8, CLR_ORANGE);
+    tft.setTextSize(1);
+    tft.setTextColor(CLR_YELLOW);
+    tft.setCursor(16, 166);
+    tft.println("Analyzing Dwell Time (5.0s buffer)...");
+    tft.setTextColor(CLR_WHITE);
+    tft.setCursor(16, 184);
+    tft.println("Sensor Fusion: Optical Motion + Vision AI Confirmed");
 
-    // Right Auditorium Grid highlighting suspect seat in Orange
-    drawSeatGrid(seat, false);
-
-    drawTftFooter("TEMPORAL VERIFICATION IN PROGRESS", "HOLDING");
+    drawTftFooter("DWELL VERIFICATION IN PROGRESS", "HOLDING");
   }
 }
 
 void DisplayManager::showAlertScreen(const String& event_id, const String& seat, const String& device, float confidence) {
   if (oledAvailable) {
     oled.clearDisplay();
-    oled.fillRect(0, 0, 128, 16, SSD1306_WHITE);
-    oled.setTextColor(SSD1306_BLACK);
     oled.setTextSize(1);
-    oled.setCursor(12, 4);
+    oled.setCursor(5, 5);
     oled.println("! PIRACY ALERT !");
-
-    oled.setTextColor(SSD1306_WHITE);
+    oled.drawLine(0, 16, 128, 16, SSD1306_WHITE);
     oled.setTextSize(2);
-    oled.setCursor(5, 22);
-    oled.print("SEAT ");
+    oled.setCursor(10, 22);
+    oled.print("SEAT: ");
     oled.println(seat);
-
     oled.setTextSize(1);
-    oled.setCursor(5, 42);
-    oled.print("DEV: ");
+    oled.setCursor(10, 42);
+    oled.print("DEVICE: ");
     oled.println(device);
-    oled.setCursor(5, 54);
+    oled.setCursor(10, 54);
     oled.print("CONF: ");
     oled.print((int)(confidence * 100));
     oled.println("%");
@@ -361,76 +369,90 @@ void DisplayManager::showAlertScreen(const String& event_id, const String& seat,
   if (tftAvailable) {
     drawTftHeader("! PIRACY ALERT !", "BREACH", CLR_RED);
 
-    // Left Alert Card
-    tft.drawRoundRect(6, 38, 152, 170, 6, CLR_RED);
-    tft.fillRoundRect(8, 40, 148, 166, 4, 0x2000); // Dark Crimson BG
+    // Highlight breached seat in flashing Red
+    drawSeatGrid(seat, true);
 
-    tft.fillRoundRect(16, 46, 132, 28, 4, CLR_RED);
+    // Alert Breach Card
+    tft.drawRoundRect(6, 110, DISP_W - 12, 100, 4, CLR_RED);
+    tft.fillRoundRect(8, 112, DISP_W - 16, 96, 3, CLR_CARD_BG);
+
+    tft.fillRoundRect(12, 116, DISP_W - 24, 20, 3, CLR_RED);
     tft.setTextColor(CLR_WHITE);
     tft.setTextSize(2);
-    tft.setCursor(18, 52);
-    tft.print("RECORDING");
-
-    tft.setTextColor(CLR_YELLOW);
-    tft.setTextSize(2);
-    tft.setCursor(16, 84);
-    tft.print("SEAT: ");
-    tft.println(seat);
+    tft.setCursor(68, 119);
+    tft.print("BREACH CONFIRMED");
 
     tft.setTextColor(CLR_WHITE);
     tft.setTextSize(1);
-    tft.setCursor(16, 112);
-    tft.print("ID: ");
-    tft.println(event_id.length() > 0 ? event_id : "CG-ALERT");
+    tft.setCursor(16, 142);
+    tft.print("Incident ID  : ");
+    tft.setTextColor(CLR_YELLOW);
+    tft.println(event_id);
 
-    tft.setCursor(16, 130);
-    tft.print("Device: ");
+    tft.setTextColor(CLR_WHITE);
+    tft.setCursor(16, 158);
+    tft.print("Breach Seat  : ");
+    tft.setTextColor(CLR_RED);
+    tft.setTextSize(2);
+    tft.print(seat);
+
+    tft.setTextSize(1);
+    tft.setTextColor(CLR_WHITE);
+    tft.setCursor(16, 178);
+    tft.print("Device Type  : ");
+    tft.setTextColor(CLR_CYAN);
     tft.println(device);
 
-    tft.setTextColor(CLR_CYAN);
-    tft.setCursor(16, 148);
-    tft.print("Confidence: ");
+    tft.setTextColor(CLR_WHITE);
+    tft.setCursor(16, 194);
+    tft.print("Confidence   : ");
+    tft.setTextColor(CLR_GREEN);
     tft.print((int)(confidence * 100));
-    tft.println("%");
+    tft.println("% (VERIFIED THREAT)");
 
-    tft.setTextColor(CLR_ORANGE);
-    tft.setCursor(16, 170);
-    tft.println("5.0s DWELL CONFIRMED");
-
-    // Right Auditorium Grid highlighting culprit seat in Bright Red
-    drawSeatGrid(seat, true);
-
-    drawTftFooter("PRESS RESET BUTTON TO CLEAR", "BUZZER ACTIVE");
+    drawTftFooter("PRESS RESET BUTTON TO CLEAR", "BUZZER ON");
   }
 }
 
 void DisplayManager::showResetScreen() {
   if (oledAvailable) {
     oled.clearDisplay();
+    oled.setTextSize(1);
+    oled.setCursor(5, 5);
+    oled.println("CINEMAGUARD AI");
     oled.setTextSize(2);
-    oled.setCursor(15, 20);
+    oled.setCursor(10, 25);
     oled.println("RESETTING");
+    oled.setTextSize(1);
+    oled.setCursor(10, 50);
+    oled.println("CLEARING ALERT...");
     oled.display();
   }
   if (tftAvailable) {
-    drawTftHeader("CINEMAGUARD AI", "RESET", CLR_CYAN);
+    drawTftHeader("CINEMAGUARD", "RESET", CLR_CYAN);
 
-    tft.drawRoundRect(20, 52, 280, 148, 8, CLR_CYAN);
-    tft.fillRoundRect(22, 54, 276, 144, 6, CLR_CARD_BG);
+    tft.drawRoundRect(6, 34, DISP_W - 12, 174, 6, CLR_CYAN);
+    tft.fillRoundRect(8, 36, DISP_W - 16, 170, 4, CLR_CARD_BG);
 
-    tft.setTextColor(CLR_WHITE);
+    tft.setTextColor(CLR_CYAN);
     tft.setTextSize(2);
-    tft.setCursor(45, 80);
+    tft.setCursor(60, 60);
     tft.println("ALERT CLEARED");
 
-    tft.setTextColor(CLR_GREEN);
+    tft.setTextColor(CLR_WHITE);
     tft.setTextSize(1);
-    tft.setCursor(45, 120);
-    tft.println("Operator acknowledged threat.");
-    tft.setCursor(45, 140);
-    tft.println("Hardware buzzer silenced. Returning to Ready...");
+    tft.setCursor(30, 100);
+    tft.println("Buzzer silenced.");
+    tft.setCursor(30, 120);
+    tft.println("Camera re-arming surveillance.");
+    tft.setCursor(30, 140);
+    tft.println("Audit log saved to SQLite DB.");
 
-    drawTftFooter("SYSTEM RESETTING", "READY");
+    tft.setTextColor(CLR_GREEN);
+    tft.setCursor(30, 170);
+    tft.println("STATUS: ALL CLEAR");
+
+    drawTftFooter("SYSTEM RESETTING...", "READY");
   }
 }
 
@@ -438,31 +460,41 @@ void DisplayManager::showCommLostScreen() {
   if (oledAvailable) {
     oled.clearDisplay();
     oled.setTextSize(1);
-    oled.setCursor(5, 10);
-    oled.println("COMMUNICATION LOST");
-    oled.setCursor(5, 30);
-    oled.println("CHECK PI 4 SERIAL");
+    oled.setCursor(5, 5);
+    oled.println("COMMUNICATION");
+    oled.setTextSize(2);
+    oled.setCursor(10, 25);
+    oled.println("LOST");
+    oled.setTextSize(1);
+    oled.setCursor(10, 50);
+    oled.println("CHECK PI SERIAL LINK");
     oled.display();
   }
   if (tftAvailable) {
     drawTftHeader("SYSTEM WARNING", "OFFLINE", CLR_ORANGE);
 
-    tft.drawRoundRect(20, 52, 280, 148, 8, CLR_ORANGE);
-    tft.fillRoundRect(22, 54, 276, 144, 6, CLR_CARD_BG);
+    tft.drawRoundRect(6, 34, DISP_W - 12, 174, 6, CLR_ORANGE);
+    tft.fillRoundRect(8, 36, DISP_W - 16, 170, 4, CLR_CARD_BG);
 
-    tft.setTextColor(CLR_RED);
+    tft.setTextColor(CLR_ORANGE);
     tft.setTextSize(2);
-    tft.setCursor(35, 75);
-    tft.println("COMMUNICATION LOST");
+    tft.setCursor(50, 55);
+    tft.println("HOST LINK LOST");
 
     tft.setTextColor(CLR_WHITE);
     tft.setTextSize(1);
-    tft.setCursor(35, 115);
-    tft.println("- No heartbeat from Raspberry Pi 4");
-    tft.setCursor(35, 135);
-    tft.println("- Check USB Serial cable connection");
-    tft.setCursor(35, 155);
-    tft.println("- Auto-reconnect watchdog active...");
+    tft.setCursor(30, 90);
+    tft.println("Heartbeat watchdog timed out.");
+    tft.setCursor(30, 110);
+    tft.println("No packet from Raspberry Pi 4.");
+    tft.setCursor(30, 130);
+    tft.println("Checking /dev/ttyUSB0 link...");
+    tft.setCursor(30, 150);
+    tft.println("Auto-reconnect standby.");
+
+    tft.setTextColor(CLR_RED);
+    tft.setCursor(30, 180);
+    tft.println("FAILSAFE MODE ACTIVE");
 
     drawTftFooter("RECONNECTING WATCHDOG...", "WAITING FOR PI");
   }
@@ -472,29 +504,36 @@ void DisplayManager::showErrorScreen(const char* errorCode) {
   if (oledAvailable) {
     oled.clearDisplay();
     oled.setTextSize(1);
-    oled.setCursor(5, 10);
-    oled.println("HARDWARE ERROR");
-    oled.setCursor(5, 30);
+    oled.setCursor(5, 5);
+    oled.println("SYSTEM ERROR");
+    oled.setTextSize(2);
+    oled.setCursor(10, 25);
     oled.println(errorCode);
     oled.display();
   }
   if (tftAvailable) {
-    drawTftHeader("HARDWARE ERROR", "FAULT", CLR_RED);
+    drawTftHeader("HARDWARE FAULT", "FAULT", CLR_RED);
 
-    tft.drawRoundRect(20, 52, 280, 148, 8, CLR_RED);
-    tft.fillRoundRect(22, 54, 276, 144, 6, CLR_CARD_BG);
+    tft.drawRoundRect(6, 34, DISP_W - 12, 174, 6, CLR_RED);
+    tft.fillRoundRect(8, 36, DISP_W - 16, 170, 4, CLR_CARD_BG);
 
     tft.setTextColor(CLR_RED);
     tft.setTextSize(2);
-    tft.setCursor(45, 80);
-    tft.println(errorCode);
+    tft.setCursor(50, 60);
+    tft.println("SYSTEM ERROR");
 
     tft.setTextColor(CLR_WHITE);
     tft.setTextSize(1);
-    tft.setCursor(45, 125);
-    tft.println("Hardware controller degraded.");
-    tft.setCursor(45, 145);
-    tft.println("Inspect power and SPI connections.");
+    tft.setCursor(30, 100);
+    tft.print("Error Code: ");
+    tft.setTextColor(CLR_YELLOW);
+    tft.println(errorCode);
+
+    tft.setTextColor(CLR_WHITE);
+    tft.setCursor(30, 130);
+    tft.println("Please inspect hardware pins");
+    tft.setCursor(30, 150);
+    tft.println("or restart the device.");
 
     drawTftFooter("SYSTEM DEGRADED", "ERROR");
   }

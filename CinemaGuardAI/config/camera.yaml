@@ -7,5 +7,5 @@ camera:
   warmup_seconds: 2.0
   auto_reconnect: true
   reconnect_delay_seconds: 3.0
-  mock_source: "demo/theatre_demo.mp4"
+  mock_source: 0 # 0 for live laptop webcam; "demo/theatre_demo.mp4" for offline mock video
   sensor_model: "Sony IMX708 NoIR"
